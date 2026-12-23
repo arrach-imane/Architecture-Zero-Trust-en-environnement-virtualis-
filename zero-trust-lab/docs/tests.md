@@ -299,6 +299,41 @@ Pour chaque flux bloqué, la cible a confirmé que son service était en écoute
 
 **Interprétation** : la matrice de moindre privilège est respectée sur les flux testés, à cet instant. Le test ne couvre ni l'UDP, ni l'ICMP, ni les ports absents de la matrice, et aucun flux vers Kali n'a été testé. Il n'attribue pas non plus chaque blocage à OPNsense, dont les journaux n'ont pas été consultés.
 
+### T18 — Alertes Wazuh réelles pendant le rejeu (23/12/2026)
+
+Les attaques de la Phase B ont été rejouées **avec Wazuh en fonctionnement**, pour vérifier ce que la supervision détecte réellement. Les heures sont en UTC. Les alertes ci-dessous sont celles effectivement levées, pas des alertes attendues.
+
+**Phase 1 — attaques bloquées par le pare-feu (18:24:39 → 18:26:06), aucun changement de règle.**
+
+| Test rejoué depuis Kali (10.10.5.50) | Résultat réseau | Alerte Wazuh côté cible |
+|---|---|---|
+| T10 — scan nmap de IAM, APPS, DB | APPS et DB : 1000 ports `filtered` ; IAM : 80/443 (Traefik) | Aucune |
+| T10 — `curl` direct vers Nextcloud | `000` (bloqué) | Aucune |
+| T11 — sondes `nc` SSH et base de données | Tous `timeout` | Aucune |
+| T13 — force brute SSH (`hydra`) | Échec à la connexion, avant tout mot de passe | Aucune |
+
+**Constat honnête** : une attaque bloquée par OPNsense ne laisse **aucune trace côté serveur**, car les paquets sont rejetés avant d'atteindre une machine supervisée. Les journaux d'OPNsense ne sont pas envoyés à Wazuh (choix documenté, voir [limites](limits.md)). Les seules lignes marquées « kali-attacker » pendant la fenêtre sont des ouvertures de session locales (règle 5501), dues à l'accès d'administration, pas à l'attaque.
+
+**Phase 2 — T15 rejoué (18:33:01 → 18:33:07), avec une règle OPNsense OPT4 rouverte puis retirée.**
+
+En rouvrant volontairement le chemin de la faille de novembre (Kali → `10.10.3.30:80`), la requête atteint Nextcloud et c'est Apache (`Require ip`) qui la refuse. Wazuh enregistre ce refus, avec l'adresse réelle de Kali :
+
+| Champ | Valeur |
+|---|---|
+| Agent | server-nextcloud |
+| Règle | 30305, niveau 5 |
+| Description | Apache: Attempt to access forbidden file or directory |
+| `data.srcip` | 10.10.5.50 |
+| Heure | 23/12/2026 18:33:04 UTC |
+| `full_log` | `AH01630: client denied by server configuration: /var/www/nextcloud/...` |
+
+![T18 : alertes Wazuh filtrées sur l'IP de Kali](screenshots/07-wazuh-t15-events.png)
+![T18 : détail de l'alerte 30305, srcip 10.10.5.50](screenshots/08-wazuh-t15-detail.png)
+
+La règle temporaire a été retirée aussitôt après ; depuis Kali, le chemin expire de nouveau (`000`), et les accès légitimes sont inchangés.
+
+**Ce que ce test montre** : la détection dépend de l'endroit où l'attaque est arrêtée. Bloquée au pare-feu, elle est invisible pour Wazuh ; parvenue à un service supervisé, elle est détectée et attribuée à la bonne source. La défense en profondeur (Apache) est donc à la fois une barrière **et** un point de détection.
+
 ## 6. Bilan avant / après
 
 | Attaque | Phase A (réseau plat) | Phase B (Zero Trust) |

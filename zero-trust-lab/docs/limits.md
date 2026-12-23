@@ -28,7 +28,7 @@ Les healthchecks signalent un service qui ne répond plus, mais Docker ne le red
 | SSH direct depuis MGMT vers les 4 serveurs | Administration simple | Ne passe ni par Authelia ni par le MFA | Bastion avec MFA et journal des sessions |
 | Comptes de test volontairement faibles | Démonstration de la force brute | Mots de passe à ne jamais réutiliser | Politique de mots de passe, clés SSH |
 | MONITORING sans accès sortant | Isolation du segment | Flux de vulnérabilités Wazuh non mis à jour | Miroir interne ou proxy filtrant |
-| Journaux OPNsense absents de Wazuh | Intégration optionnelle, non faite | Les blocages du pare-feu ne génèrent pas d'alerte | Envoi syslog vers Wazuh |
+| Journaux OPNsense absents de Wazuh | Intégration optionnelle, non faite | Les attaques bloquées par le pare-feu ne génèrent aucune alerte Wazuh (confirmé au T18) | Envoi syslog vers Wazuh |
 | Ports 9200 et 55000 de Wazuh publiés sur la VM | Configuration officielle conservée | Seul OPNsense en limite l'accès depuis les autres segments | Écoute locale uniquement |
 | Configuration OPNsense non versionnée | Règles gérées dans l'interface | Le pare-feu n'est pas reproductible depuis ce dépôt | Export expurgé et versionné |
 | TOTP comme second facteur | Fonctionne avec une application gratuite | Vulnérable au hameçonnage et dépendant de l'application utilisée | WebAuthn ou passkeys |
