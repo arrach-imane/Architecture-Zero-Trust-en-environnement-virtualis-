@@ -16,7 +16,7 @@ Cette page décrit comment recréer la pile Wazuh de Server-Monitoring à partir
 ## Écarts avec la version officielle
 
 - `docker-compose.yml` : 5 lignes de mots de passe.
-- `config/wazuh_indexer/internal_users.yml` : hash des comptes `admin` et `kibanaserver`.
+- `config/wazuh_indexer/internal_users.yml` : hash des comptes `admin` et `kibanaserver`, et suppression des quatre comptes de démonstration.
 - `config/wazuh_dashboard/wazuh.yml` : mot de passe de l'API.
 
 Aucun autre réglage n'a été modifié.
