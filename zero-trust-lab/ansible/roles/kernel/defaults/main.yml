@@ -1,0 +1,5 @@
+---
+# Prérequis de l'indexer Wazuh. On garantit « au moins » cette valeur : si le
+# noyau est déjà plus haut (défaut Debian 13 : 1048576), on n'abaisse rien.
+kernel_vm_max_map_count_min: 262144
+kernel_sysctl_file: /etc/sysctl.d/99-wazuh.conf

@@ -1,0 +1,14 @@
+---
+# Provisionne UNIQUEMENT Docker et les réglages noyau sur les cibles.
+# Ne gère ni OPNsense, ni le pare-feu, ni la configuration applicative.
+- name: Provisionner les hôtes Docker du lab
+  hosts: docker_hosts
+  become: true
+  roles:
+    - docker
+
+- name: Prérequis noyau pour Wazuh (segment MONITORING)
+  hosts: monitoring
+  become: true
+  roles:
+    - kernel

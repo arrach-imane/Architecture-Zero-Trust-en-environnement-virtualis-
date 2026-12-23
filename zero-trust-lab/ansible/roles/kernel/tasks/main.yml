@@ -1,0 +1,17 @@
+---
+# Rôle volontairement limité aux modules de base : aucune collection Galaxy à
+# installer sur le contrôleur, qui n'a pas toujours accès à Internet.
+- name: Lire la valeur courante de vm.max_map_count
+  ansible.builtin.command: sysctl -n vm.max_map_count
+  register: kernel_vm_current
+  changed_when: false
+
+- name: Écrire le réglage sysctl si le noyau est en dessous du minimum
+  ansible.builtin.copy:
+    dest: "{{ kernel_sysctl_file }}"
+    content: "vm.max_map_count = {{ kernel_vm_max_map_count_min }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  when: kernel_vm_current.stdout | int < kernel_vm_max_map_count_min | int
+  notify: Recharger sysctl

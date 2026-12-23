@@ -1,0 +1,6 @@
+---
+# « present » et non « latest » : ne jamais mettre Docker à niveau tout seul,
+# ce qui redémarrerait les conteneurs en cours. La version est figée.
+docker_package_state: present
+docker_users: []            # comptes à ajouter au groupe « docker »
+docker_apt_release_channel: stable
