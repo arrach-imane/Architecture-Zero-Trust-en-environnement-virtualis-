@@ -26,6 +26,7 @@ Les healthchecks signalent un service qui ne répond plus, mais Docker ne le red
 | Certificat auto-signé | Domaine interne `zerotrust.lab` | Vérification TLS assouplie côté Nextcloud | Autorité de certification interne, vérification stricte |
 | HTTP entre Traefik et Nextcloud | TLS terminé par Traefik | Trafic en clair entre les segments IAM et APPS | TLS de bout en bout |
 | SSH direct depuis MGMT vers les 4 serveurs | Administration simple | Ne passe ni par Authelia ni par le MFA | Bastion avec MFA et journal des sessions |
+| Clé SSH Ansible sur Client-Debian, acceptée par Server-IAM et Server-Monitoring | Exécution des playbooks | Client-Debian devient plus sensible. Phrase secrète, clé limitée à `10.10.1.50`, mot de passe sudo toujours demandé | Contrôleur dédié, clés de courte durée |
 | Comptes de test volontairement faibles | Démonstration de la force brute | Mots de passe à ne jamais réutiliser | Politique de mots de passe, clés SSH |
 | MONITORING sans accès sortant | Isolation du segment | Flux de vulnérabilités Wazuh non mis à jour | Miroir interne ou proxy filtrant |
 | Journaux OPNsense absents de Wazuh | Intégration optionnelle, non faite | Les attaques bloquées par le pare-feu ne génèrent aucune alerte Wazuh (confirmé au T18) | Envoi syslog vers Wazuh |
@@ -39,6 +40,7 @@ Les healthchecks signalent un service qui ne répond plus, mais Docker ne le red
 |---|---|
 | Audit et tests ponctuels | Une règle trop large peut réapparaître sur n'importe quelle interface : l'audit doit être refait régulièrement (T14) |
 | Script de segmentation limité aux ports TCP de la matrice | UDP, ICMP et autres ports non couverts (T17) |
+| Playbooks Ansible testés sur des serveurs déjà conformes | L'installation de Docker à partir de zéro n'est pas vérifiée (T19) |
 | La CI ne joint pas le lab | Elle valide les fichiers, pas la sécurité ([détails](ci.md)) |
 | Gels de VMs observés, jusqu'à 20 minutes sur Server-Monitoring | Alertes Wazuh possiblement retardées ou manquées. Cause non prouvée : Hyper-V actif sur le poste hôte et manque de RAM sont les pistes |
 

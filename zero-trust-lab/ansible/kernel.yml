@@ -1,0 +1,26 @@
+# Réglage noyau demandé par l'indexer Wazuh. Server-IAM n'en a pas besoin.
+- name: Réglage noyau pour Wazuh
+  hosts: wazuh
+  become: true
+  gather_facts: false
+  vars:
+    max_map_count: 262144
+  tasks:
+    - name: Rendre le réglage persistant
+      ansible.builtin.copy:
+        content: "vm.max_map_count={{ max_map_count }}\n"
+        dest: /etc/sysctl.d/99-wazuh.conf
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Lire la valeur active
+      ansible.builtin.command: /usr/sbin/sysctl -n vm.max_map_count
+      register: valeur_active
+      changed_when: false
+      check_mode: false
+
+    - name: Appliquer le réglage si la valeur active diffère
+      ansible.builtin.command: /usr/sbin/sysctl -p /etc/sysctl.d/99-wazuh.conf
+      when: valeur_active.stdout | int != max_map_count
+      changed_when: true

@@ -25,8 +25,8 @@ Aucun autre réglage n'a été modifié.
 
 ### 1. Préparer le système
 
-- [ ] Docker et le plugin Compose sont installés.
-- [ ] Le réglage noyau est appliqué et persistant :
+- [ ] Docker et le plugin Compose sont installés (à la main ou avec les [playbooks Ansible](../ansible/README.md)).
+- [ ] Le réglage noyau est appliqué et persistant, avec `kernel.yml` ou à la main :
 
 ```bash
 echo 'vm.max_map_count=262144' | sudo tee /etc/sysctl.d/99-wazuh.conf
