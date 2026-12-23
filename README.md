@@ -3,6 +3,7 @@
 ![Statut](https://img.shields.io/badge/statut-Phase%20B%20%E2%80%94%20validation%20finale-green)
 ![Plateforme](https://img.shields.io/badge/VirtualBox-OPNsense-blue)
 ![IAM](https://img.shields.io/badge/IAM-Keycloak%20%2B%20Authelia%20MFA-success)
+[![CI](https://github.com/arrach-imane/Architecture-Zero-Trust-en-environnement-virtualis-/actions/workflows/ci.yml/badge.svg?branch=main)](zero-trust-lab/docs/ci.md)
 ![SIEM](https://img.shields.io/badge/SIEM-Wazuh%204.14.9-informational)
 
 > **Idée centrale** : ne pas se contenter de déployer des briques Zero Trust, mais **prouver** leur efficacité. Une chaîne d'attaque réelle (scan → force brute → exfiltration) réussit contre un réseau plat (Phase A), puis est rejouée contre la même infrastructure reconstruite en Zero Trust (Phase B).
@@ -103,6 +104,7 @@ Au-delà du rejeu de la Phase A, un audit complet des règles pare-feu a trouvé
 - [Déploiement Wazuh](zero-trust-lab/docs/wazuh.md)
 - [Reproduire la pile Wazuh](zero-trust-lab/docs/reproductibilite.md)
 - [Script de validation de la segmentation](zero-trust-lab/scripts/segmentation/README.md)
+- [Intégration continue](zero-trust-lab/docs/ci.md) : contrôle des fichiers, pas de la sécurité du lab
 - [Limites connues](zero-trust-lab/docs/limits.md)
 - [Guide de publication](zero-trust-lab/GIT-SETUP.md)
 
