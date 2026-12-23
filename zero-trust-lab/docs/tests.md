@@ -272,6 +272,33 @@ keycloak-whoami-1     whoami     Up 9 minutes                  80/tcp
 
 **Interprétation** : un service qui tourne sans répondre est désormais visible dans `docker compose ps`. Ce test ne couvre pas la connexion complète (mot de passe, TOTP, SSO), et Server-Nextcloud était éteint.
 
+### T17 — Segmentation complète, vérifiée par script
+
+**Action** : [segcheck.py](../scripts/segmentation/README.md) exécuté en même temps sur les six VMs, trois essais par flux (23/12/2026, de 00:56:05 à 00:58:05 UTC).
+
+**Résultat attendu** : les 70 flux TCP se comportent comme dans la [matrice](../scripts/segmentation/matrice.json).
+
+**Résultat observé** :
+
+```text
+AUTORISÉ : 19 · BLOQUÉ : 51 · INATTENDU : 0 · NON CONCLUANT : 0
+```
+
+| Source | Ports AUTORISÉS | Ports BLOQUÉS |
+|---|---|---|
+| MGMT | IAM 22, 443 ; APPS 22 ; DB 22 ; MONITORING 22, 443 | IAM 80 ; APPS 80 ; DB 3306 ; MONITORING 1514, 1515, 9200, 55000 |
+| IAM | APPS 80 ; MONITORING 1514, 1515 | MGMT 22 ; APPS 22 ; DB 22, 3306 ; MONITORING 22, 443, 9200, 55000 |
+| APPS | IAM 443 ; DB 3306 ; MONITORING 1514, 1515 | MGMT 22 ; IAM 22, 80 ; DB 22 ; MONITORING 22, 443, 9200, 55000 |
+| DB | MONITORING 1514, 1515 | MGMT 22 ; IAM 22, 80, 443 ; APPS 22, 80 ; MONITORING 22, 443, 9200, 55000 |
+| ATTACKER | IAM 80, 443 ; MONITORING 1514, 1515 | MGMT 22 ; IAM 22 ; APPS 22, 80 ; DB 22, 3306 ; MONITORING 22, 443, 9200, 55000 |
+| MONITORING | aucun | MGMT 22 ; IAM 22, 80, 443 ; APPS 22, 80 ; DB 22, 3306 |
+
+Pour chaque flux bloqué, la cible a confirmé que son service était en écoute au moment de l'essai. Aucun gel de VM n'a été détecté pendant le test. Les écarts d'horloge, de 0,9 à 1,6 s, ont été mesurés avant le test et corrigés dans le rapport.
+
+**Découverte pendant la préparation** : un dossier partagé VirtualBox, commun à toutes les VMs, était monté sur Kali avec droit d'écriture, et le presse-papiers était partagé avec le poste hôte. Ces canaux ne passent pas par OPNsense, donc aucun test réseau ne pouvait les voir. Le partage a été supprimé et le presse-papiers désactivé sur les VMs du lab avant le test.
+
+**Interprétation** : la matrice de moindre privilège est respectée sur les flux testés, à cet instant. Le test ne couvre ni l'UDP, ni l'ICMP, ni les ports absents de la matrice, et aucun flux vers Kali n'a été testé. Il n'attribue pas non plus chaque blocage à OPNsense, dont les journaux n'ont pas été consultés.
+
 ## 6. Bilan avant / après
 
 | Attaque | Phase A (réseau plat) | Phase B (Zero Trust) |
