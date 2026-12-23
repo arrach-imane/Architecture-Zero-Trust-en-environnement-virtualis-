@@ -22,6 +22,17 @@ Tous les services sont publiés sous `*.zerotrust.lab` (`whoami`, `auth`, `keycl
 
 Flux : client → Traefik → Authelia (MFA) → Nextcloud → redirection Keycloak (OIDC) → session Nextcloud.
 
+## Healthchecks de la pile IAM
+
+| Service | Contrôle |
+|---|---|
+| Keycloak | `/health/ready` sur le port 9000, interne au conteneur |
+| Traefik | `traefik healthcheck --ping`, sur le port 8080 interne |
+| Authelia | Fourni par l'image (`/api/health`) |
+| whoami | Aucun : l'image ne contient ni shell ni client HTTP |
+
+Aucun de ces ports n'est publié sur la VM. Docker signale un service `unhealthy`, mais ne le redémarre pas : `restart: unless-stopped` ne réagit qu'à l'arrêt du conteneur. Résultats : [T16](tests.md).
+
 ## Supervision
 
 Wazuh 4.14.9 (single-node Docker) sur Server-Monitoring avec 4 agents (IAM, Nextcloud, DB, Kali). Les agents se connectent **vers** le manager (1514/1515) ; le segment MONITORING n'a aucune règle sortante (flux strictement unidirectionnel). Voir [wazuh.md](wazuh.md).

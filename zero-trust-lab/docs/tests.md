@@ -243,6 +243,35 @@ $ curl -4 -m8 -s -o /dev/null -w "%{http_code}\n" -H "Host: nextcloud.zerotrust.
 
 **Interprétation** : contrairement au T10, où la même requête renvoyait du contenu applicatif (`200`, version Nextcloud en clair), une règle pare-feu identique mal configurée serait maintenant rattrapée par Apache lui-même. La défense en profondeur ne repose plus sur une hypothèse : elle a été testée dans les conditions exactes de la faille originale.
 
+### T16 — Healthchecks de la pile IAM
+
+**Action** : ajout d'un healthcheck à Keycloak et à Traefik sur Server-IAM, puis recréation de ces deux conteneurs avec les mêmes images (23/12/2026).
+
+**Résultat attendu** : les services passent `healthy`, sans nouveau port publié ni régression d'accès.
+
+**Résultat observé** : Traefik est `healthy` après 12 s, Keycloak après 97 s, sans redémarrage.
+
+```console
+$ docker compose ps
+NAME                  SERVICE    STATUS                        PORTS
+keycloak-authelia-1   authelia   Up 9 minutes (healthy)        9091/tcp
+keycloak-keycloak-1   keycloak   Up About a minute (healthy)   8080/tcp, 8443/tcp, 9000/tcp
+keycloak-traefik-1    traefik    Up About a minute (healthy)   0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp
+keycloak-whoami-1     whoami     Up 9 minutes                  80/tcp
+```
+
+| Requête depuis Client-Debian | Avant | Après |
+|---|---|---|
+| `auth.zerotrust.lab` | 200 | 200 |
+| `keycloak.zerotrust.lab` | 302 (page d'administration) | 302 (page d'administration) |
+| `whoami` et `nextcloud` | 302 vers Authelia | 302 vers Authelia |
+| Configuration OIDC du realm `zerotrust` | 200 | 200 |
+| `keycloak.zerotrust.lab/health/ready` | non relevé | 404 : point de santé non exposé |
+
+**Détection d'une panne** : testée hors du lab, avec les mêmes contrôles et des conteneurs équivalents. Keycloak, Traefik et Authelia, figés un par un ou ensemble, sont passés `unhealthy`, puis `healthy` après reprise. Aucune panne n'a été provoquée sur Server-IAM.
+
+**Interprétation** : un service qui tourne sans répondre est désormais visible dans `docker compose ps`. Ce test ne couvre pas la connexion complète (mot de passe, TOTP, SSO), et Server-Nextcloud était éteint.
+
 ## 6. Bilan avant / après
 
 | Attaque | Phase A (réseau plat) | Phase B (Zero Trust) |
