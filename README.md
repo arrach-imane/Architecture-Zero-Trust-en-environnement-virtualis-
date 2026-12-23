@@ -101,6 +101,7 @@ Au-delà du rejeu de la Phase A, un audit complet des règles pare-feu a trouvé
 - [Architecture](zero-trust-lab/docs/architecture.md)
 - [Tests de validation](zero-trust-lab/docs/tests.md)
 - [Déploiement Wazuh](zero-trust-lab/docs/wazuh.md)
+- [Reproduire la pile Wazuh](zero-trust-lab/docs/reproductibilite.md)
 - [Limites connues](zero-trust-lab/docs/limits.md)
 - [Guide de publication](zero-trust-lab/GIT-SETUP.md)
 
