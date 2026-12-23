@@ -1,0 +1,73 @@
+# Vérifie les fichiers du dépôt, pas la sécurité du lab : les machines de
+# GitHub ne peuvent pas joindre le réseau isolé. Voir zero-trust-lab/docs/ci.md.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  configuration:
+    name: Configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Syntaxe YAML
+        run: |
+          pip install --quiet yamllint==1.38.0
+          yamllint --strict .
+      - name: Docker Compose, pile IAM
+        run: docker compose -f zero-trust-lab/docker-compose/docker-compose.yml config --quiet
+      - name: Docker Compose, pile Wazuh (valeurs d'exemple)
+        working-directory: zero-trust-lab/docker-compose/wazuh
+        run: docker compose --env-file .env.example config --quiet
+
+  secrets:
+    name: Recherche de secrets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # tout l'historique, pas seulement le dernier commit
+          persist-credentials: false
+      - name: Gitleaks
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro"
+          zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --no-banner --verbose
+
+  script:
+    name: Script de segmentation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: zero-trust-lab/scripts/segmentation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Lint Python
+        run: |
+          pip install --quiet ruff==0.17.8
+          ruff check .
+      - name: Tests unitaires
+        run: python -m unittest -v
