@@ -1,0 +1,89 @@
+# Installe Docker s'il manque. S'il est présent, vérifie seulement le service :
+# aucune mise à jour, qui pourrait redémarrer les conteneurs.
+- name: Docker sur Server-IAM et Server-Monitoring
+  hosts: docker
+  become: true
+  vars:
+    docker_paquets:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    docker_architectures:
+      x86_64: amd64
+      aarch64: arm64
+  tasks:
+    - name: Vérifier que le système est Debian
+      ansible.builtin.assert:
+        that: ansible_facts['distribution'] == 'Debian'
+
+    - name: Lister les paquets installés
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Installer Docker depuis le dépôt officiel (accès Internet requis)
+      when: docker_paquets | difference(ansible_facts['packages'].keys() | list) | length > 0
+      block:
+        - name: Installer les certificats racine
+          ansible.builtin.apt:
+            name: ca-certificates
+            state: present
+            update_cache: true
+
+        - name: Créer le dossier des clés apt
+          ansible.builtin.file:
+            path: /etc/apt/keyrings
+            state: directory
+            owner: root
+            group: root
+            mode: "0755"
+
+        - name: Télécharger la clé du dépôt Docker
+          ansible.builtin.get_url:
+            url: https://download.docker.com/linux/debian/gpg
+            dest: /etc/apt/keyrings/docker.asc
+            owner: root
+            group: root
+            mode: "0644"
+            force: false
+
+        - name: Déclarer le dépôt Docker
+          ansible.builtin.copy:
+            content: >
+              deb [arch={{ docker_architectures[ansible_facts['architecture']] }}
+              signed-by=/etc/apt/keyrings/docker.asc]
+              https://download.docker.com/linux/debian
+              {{ ansible_facts['distribution_release'] }} stable
+            dest: /etc/apt/sources.list.d/docker.list
+            owner: root
+            group: root
+            mode: "0644"
+
+        - name: Installer les paquets Docker
+          ansible.builtin.apt:
+            name: "{{ docker_paquets }}"
+            state: present
+            update_cache: true
+
+    - name: Activer et démarrer le service Docker
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Lire la version de Docker
+      ansible.builtin.command: docker version --format '{{ '{{' }}.Server.Version{{ '}}' }}'
+      register: docker_version
+      changed_when: false
+      check_mode: false
+
+    - name: Lire la version de Docker Compose
+      ansible.builtin.command: docker compose version --short
+      register: compose_version
+      changed_when: false
+      check_mode: false
+
+    - name: Afficher les versions
+      ansible.builtin.debug:
+        msg: "Docker {{ docker_version.stdout }}, Compose {{ compose_version.stdout }}"

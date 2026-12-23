@@ -104,6 +104,7 @@ Au-delà du rejeu de la Phase A, un audit complet des règles pare-feu a trouvé
 - [Déploiement Wazuh](zero-trust-lab/docs/wazuh.md)
 - [Reproduire la pile Wazuh](zero-trust-lab/docs/reproductibilite.md)
 - [Script de validation de la segmentation](zero-trust-lab/scripts/segmentation/README.md)
+- [Playbooks Ansible](zero-trust-lab/ansible/README.md) : Docker et réglage noyau, hors OPNsense
 - [Intégration continue](zero-trust-lab/docs/ci.md) : contrôle des fichiers, pas de la sécurité du lab
 - [Limites connues](zero-trust-lab/docs/limits.md)
 - [Guide de publication](zero-trust-lab/GIT-SETUP.md)

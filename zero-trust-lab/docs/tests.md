@@ -334,6 +334,24 @@ La règle temporaire a été retirée aussitôt après ; depuis Kali, le chemin 
 
 **Ce que ce test montre** : la détection dépend de l'endroit où l'attaque est arrêtée. Bloquée au pare-feu, elle est invisible pour Wazuh ; parvenue à un service supervisé, elle est détectée et attribuée à la bonne source. La défense en profondeur (Apache) est donc à la fois une barrière **et** un point de détection.
 
+### T19 — Playbooks Ansible sur les serveurs Docker (23/12/2026)
+
+Les [playbooks](../ansible/README.md) ont été lancés depuis Client-Debian (`ansible-core` 2.19.11) : une simulation, puis deux exécutions réelles à la suite.
+
+| Playbook | Cible | Simulation | 1re exécution | 2e exécution |
+|---|---|---|---|---|
+| `docker.yml` | Server-IAM | `changed=0 failed=0` | `changed=0 failed=0` | `changed=0 failed=0` |
+| `docker.yml` | Server-Monitoring | `changed=0 failed=0` | `changed=0 failed=0` | `changed=0 failed=0` |
+| `kernel.yml` | Server-Monitoring | `changed=0 failed=0` | `changed=0 failed=0` | `changed=0 failed=0` |
+
+Les heures de démarrage des sept conteneurs sont identiques avant et après : aucun n'a redémarré. Le dépôt apt de Docker et `99-wazuh.conf` sont inchangés.
+
+**Incident pendant la simulation** : Server-IAM a gelé 984 s et Server-Monitoring 310 s, d'après les journaux de VirtualBox. Ansible a attendu, puis terminé normalement.
+
+**Ce que ce test montre** : les deux serveurs correspondent déjà à ce que décrivent les playbooks, et les relancer ne change rien.
+
+**Ce qu'il ne montre pas** : aucune modification n'a été nécessaire, donc ni l'installation de Docker ni la correction du réglage noyau n'ont été exercées sur un serveur. Seuls deux éléments de l'installation ont été vérifiés à part : elle se déclenche s'il manque un paquet, et la ligne de dépôt générée est identique à celle des serveurs.
+
 ## 6. Bilan avant / après
 
 | Attaque | Phase A (réseau plat) | Phase B (Zero Trust) |
