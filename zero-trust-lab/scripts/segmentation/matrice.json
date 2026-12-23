@@ -1,0 +1,32 @@
+{
+  "hotes": {
+    "client-debian": {"segment": "MGMT", "ip": "10.10.1.50"},
+    "server-iam": {"segment": "IAM", "ip": "10.10.2.10"},
+    "server-nextcloud": {"segment": "APPS", "ip": "10.10.3.30"},
+    "server-db": {"segment": "DB", "ip": "10.10.4.20"},
+    "kali-attacker": {"segment": "ATTACKER", "ip": "10.10.5.50"},
+    "server-monitoring": {"segment": "MONITORING", "ip": "10.10.6.10"}
+  },
+  "services": {
+    "client-debian": [22],
+    "server-iam": [22, 80, 443],
+    "server-nextcloud": [22, 80],
+    "server-db": [22, 3306],
+    "kali-attacker": [],
+    "server-monitoring": [22, 443, 1514, 1515, 9200, 55000]
+  },
+  "autorises": [
+    {"source": "client-debian", "cible": "server-iam", "ports": [22, 443], "motif": "Administration SSH et accès aux services par Traefik"},
+    {"source": "client-debian", "cible": "server-nextcloud", "ports": [22], "motif": "Administration SSH"},
+    {"source": "client-debian", "cible": "server-db", "ports": [22], "motif": "Administration SSH"},
+    {"source": "client-debian", "cible": "server-monitoring", "ports": [22, 443], "motif": "Administration SSH et tableau de bord Wazuh"},
+    {"source": "server-iam", "cible": "server-nextcloud", "ports": [80], "motif": "Traefik vers Nextcloud"},
+    {"source": "server-iam", "cible": "server-monitoring", "ports": [1514, 1515], "motif": "Agent Wazuh"},
+    {"source": "server-nextcloud", "cible": "server-iam", "ports": [443], "motif": "Validation OIDC par Traefik"},
+    {"source": "server-nextcloud", "cible": "server-db", "ports": [3306], "motif": "Base de données de Nextcloud"},
+    {"source": "server-nextcloud", "cible": "server-monitoring", "ports": [1514, 1515], "motif": "Agent Wazuh"},
+    {"source": "server-db", "cible": "server-monitoring", "ports": [1514, 1515], "motif": "Agent Wazuh"},
+    {"source": "kali-attacker", "cible": "server-iam", "ports": [80, 443], "motif": "Traefik, seul point d'entrée"},
+    {"source": "kali-attacker", "cible": "server-monitoring", "ports": [1514, 1515], "motif": "Agent Wazuh"}
+  ]
+}
