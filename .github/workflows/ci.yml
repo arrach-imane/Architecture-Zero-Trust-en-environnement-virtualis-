@@ -35,6 +35,9 @@ jobs:
       - name: Docker Compose, pile Wazuh (valeurs d'exemple)
         working-directory: zero-trust-lab/docker-compose/wazuh
         run: docker compose --env-file .env.example config --quiet
+      - name: Docker Compose, n8n (valeurs d'exemple)
+        working-directory: zero-trust-lab/docker-compose/soar
+        run: docker compose --env-file .env.example config --quiet
 
   secrets:
     name: Recherche de secrets
@@ -71,3 +74,26 @@ jobs:
           ruff check .
       - name: Tests unitaires
         run: python -m unittest -v
+
+  soar:
+    name: SOAR
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: zero-trust-lab/soar
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Lint Python
+        run: |
+          pip install --quiet ruff==0.17.8
+          ruff check .
+      - name: Tests de l'intégration Wazuh
+        run: python -m unittest discover -s tests -v
+      - name: Tests du workflow n8n
+        run: node --test tests/workflow.test.js

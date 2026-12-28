@@ -1,0 +1,915 @@
+{
+  "name": "SOAR - Wazuh vers OPNsense",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wazuh-alert",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000001",
+      "name": "Alerte Wazuh",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "5d0c7f0e-6c1b-4d57-9a53-30305a5e0001"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Seule source de vérité : quelles IP peuvent être bloquées.\nconst REGLES = { '30305': { mitre: 'T1595', note: 'Accès refusé par Apache (hypothèse : reconnaissance)' } };\nconst SEGMENTS = {\n  '10.10.1': 'MGMT', '10.10.2': 'IAM/DMZ', '10.10.3': 'APPS',\n  '10.10.4': 'DB', '10.10.5': 'ATTACKER', '10.10.6': 'MONITORING',\n};\n\nconst a = $input.first().json.body ?? {};\nconst ip = String(a.srcip ?? '');\nconst octets = ip.split('.');\nconst ipValide = /^\\d{1,3}(\\.\\d{1,3}){3}$/.test(ip) && octets.every((o) => Number(o) <= 255 && String(Number(o)) === o);\nconst regle = String(a.rule?.id ?? '');\nconst horodatage = new Date(String(a.timestamp ?? '').replace(/([+-]\\d{2})(\\d{2})$/, '$1:$2'));\nif (!ipValide || !REGLES[regle] || Number.isNaN(horodatage.getTime())) {\n  throw new Error('Alerte refusée : IP, règle ou date invalide');\n}\n\nconst segment = SEGMENTS[octets.slice(0, 3).join('.')] ?? 'inconnu';\nconst hote = Number(octets[3]);\n// Liste blanche : uniquement ATTACKER, jamais la passerelle ni les adresses réservées.\nconst bloquable = segment === 'ATTACKER' && hote > 1 && hote < 255;\nconst agent = String(a.agent?.name ?? 'inconnu').replace(/[^\\w.-]/g, '');\n\nreturn [{ json: {\n  cle: [ip, regle, agent].join('|'),\n  srcip: ip,\n  segment,\n  agent,\n  regle,\n  niveau: Number(a.rule?.level ?? 0),\n  description: String(a.rule?.description ?? ''),\n  mitre: (Array.isArray(a.rule?.mitre) && a.rule.mitre.length) ? a.rule.mitre.join(',') : REGLES[regle].mitre,\n  note: REGLES[regle].note,\n  journal: String(a.full_log ?? '').slice(0, 500),\n  bloquable,\n  alerte_le: horodatage.toISOString(),\n} }];"
+      },
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Trier et enrichir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "soar_tickets",
+        "columns": {
+          "column": [
+            {
+              "name": "cle",
+              "type": "string"
+            },
+            {
+              "name": "srcip",
+              "type": "string"
+            },
+            {
+              "name": "segment",
+              "type": "string"
+            },
+            {
+              "name": "agent",
+              "type": "string"
+            },
+            {
+              "name": "regle",
+              "type": "string"
+            },
+            {
+              "name": "niveau",
+              "type": "number"
+            },
+            {
+              "name": "description",
+              "type": "string"
+            },
+            {
+              "name": "mitre",
+              "type": "string"
+            },
+            {
+              "name": "note",
+              "type": "string"
+            },
+            {
+              "name": "journal",
+              "type": "string"
+            },
+            {
+              "name": "bloquable",
+              "type": "boolean"
+            },
+            {
+              "name": "ouvert",
+              "type": "boolean"
+            },
+            {
+              "name": "statut",
+              "type": "string"
+            },
+            {
+              "name": "lien_approbation",
+              "type": "string"
+            },
+            {
+              "name": "alerte_le",
+              "type": "string"
+            },
+            {
+              "name": "decide_le",
+              "type": "string"
+            },
+            {
+              "name": "traite_le",
+              "type": "string"
+            },
+            {
+              "name": "delai_total_s",
+              "type": "number"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000003",
+      "name": "Préparer la table",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "soar_tickets"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "cle",
+              "condition": "eq",
+              "keyValue": "={{ $('Trier et enrichir').first().json.cle }}"
+            },
+            {
+              "keyName": "ouvert",
+              "condition": "isTrue"
+            }
+          ]
+        },
+        "returnAll": false,
+        "limit": 1
+      },
+      "id": "00000000-0000-4000-8000-000000000004",
+      "name": "Chercher un ticket ouvert",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        660,
+        0
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ !!$json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000005",
+      "name": "Doublon ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { resultat: \"doublon\" } }}",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Répondre : doublon",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "soar_tickets"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "cle": "={{ $('Trier et enrichir').first().json.cle }}",
+            "srcip": "={{ $('Trier et enrichir').first().json.srcip }}",
+            "segment": "={{ $('Trier et enrichir').first().json.segment }}",
+            "agent": "={{ $('Trier et enrichir').first().json.agent }}",
+            "regle": "={{ $('Trier et enrichir').first().json.regle }}",
+            "niveau": "={{ $('Trier et enrichir').first().json.niveau }}",
+            "description": "={{ $('Trier et enrichir').first().json.description }}",
+            "mitre": "={{ $('Trier et enrichir').first().json.mitre }}",
+            "note": "={{ $('Trier et enrichir').first().json.note }}",
+            "journal": "={{ $('Trier et enrichir').first().json.journal }}",
+            "bloquable": "={{ $('Trier et enrichir').first().json.bloquable }}",
+            "alerte_le": "={{ $('Trier et enrichir').first().json.alerte_le }}",
+            "ouvert": "={{ true }}",
+            "statut": "={{ $('Trier et enrichir').first().json.bloquable ? 'en_attente' : 'a_traiter' }}",
+            "lien_approbation": "={{ $('Trier et enrichir').first().json.bloquable ? $execution.resumeFormUrl : '' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "cle",
+              "displayName": "cle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "srcip",
+              "displayName": "srcip",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "segment",
+              "displayName": "segment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "agent",
+              "displayName": "agent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "regle",
+              "displayName": "regle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "niveau",
+              "displayName": "niveau",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "mitre",
+              "displayName": "mitre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "note",
+              "displayName": "note",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "journal",
+              "displayName": "journal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "bloquable",
+              "displayName": "bloquable",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "alerte_le",
+              "displayName": "alerte_le",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ouvert",
+              "displayName": "ouvert",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "statut",
+              "displayName": "statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lien_approbation",
+              "displayName": "lien_approbation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000007",
+      "name": "Créer le ticket",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1100,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { resultat: \"ticket_cree\" } }}",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000008",
+      "name": "Répondre : ticket créé",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1320,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $('Trier et enrichir').first().json.bloquable }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000009",
+      "name": "Blocage permis ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1540,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "form",
+        "formTitle": "SOAR : bloquer cette adresse ?",
+        "formDescription": "=Ticket {{ $('Créer le ticket').first().json.id }} : {{ $('Trier et enrichir').first().json.srcip }} ({{ $('Trier et enrichir').first().json.segment }}) vers {{ $('Trier et enrichir').first().json.agent }}, règle {{ $('Trier et enrichir').first().json.regle }}. Sans réponse sous 1 heure, aucun blocage.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Refuser"
+                  },
+                  {
+                    "option": "Bloquer"
+                  }
+                ]
+              },
+              "requiredField": true
+            }
+          ]
+        },
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": 1,
+        "resumeUnit": "hours",
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000010",
+      "name": "Attendre la décision",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1760,
+        0
+      ],
+      "webhookId": "5d0c7f0e-6c1b-4d57-9a53-30305a5e0002"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Sans réponse valide (délai dépassé), on ne bloque pas.\nconst reponse = $input.first().json.decision;\nconst decision = reponse === 'Bloquer' ? 'bloquer' : reponse === 'Refuser' ? 'refuser' : 'expire';\nreturn [{ json: { decision, decide_le: new Date().toISOString() } }];"
+      },
+      "id": "00000000-0000-4000-8000-000000000011",
+      "name": "Lire la décision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.decision === 'bloquer' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000012",
+      "name": "Approuvé ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://10.10.6.1/api/firewall/alias_util/add/SOAR_BLOCKLIST",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { address: $('Trier et enrichir').first().json.srcip } }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "timeout": 10000
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000013",
+      "name": "Bloquer dans OPNsense",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        -120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://10.10.6.1/api/firewall/alias_util/list/SOAR_BLOCKLIST",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "timeout": 10000
+        }
+      },
+      "id": "00000000-0000-4000-8000-000000000014",
+      "name": "Relire la liste",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        -120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "soar_tickets"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Créer le ticket').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "statut": "={{ ($json.rows ?? []).some((r) => Object.values(r).includes($('Trier et enrichir').first().json.srcip)) ? 'bloque' : 'echec_blocage' }}",
+            "ouvert": "={{ !($json.rows ?? []).some((r) => Object.values(r).includes($('Trier et enrichir').first().json.srcip)) }}",
+            "decide_le": "={{ $('Lire la décision').first().json.decide_le }}",
+            "traite_le": "={{ new Date().toISOString() }}",
+            "delai_total_s": "={{ Math.round((Date.now() - new Date($('Trier et enrichir').first().json.alerte_le).getTime()) / 1000) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "statut",
+              "displayName": "statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ouvert",
+              "displayName": "ouvert",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decide_le",
+              "displayName": "decide_le",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "traite_le",
+              "displayName": "traite_le",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "delai_total_s",
+              "displayName": "delai_total_s",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000015",
+      "name": "Clore : blocage",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2860,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "soar_tickets"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Créer le ticket').first().json.id }}"
+            }
+          ]
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "statut": "={{ $('Lire la décision').first().json.decision === 'refuser' ? 'refuse' : 'expire' }}",
+            "ouvert": "={{ false }}",
+            "decide_le": "={{ $('Lire la décision').first().json.decide_le }}",
+            "traite_le": "={{ new Date().toISOString() }}",
+            "delai_total_s": "={{ Math.round((Date.now() - new Date($('Trier et enrichir').first().json.alerte_le).getTime()) / 1000) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "statut",
+              "displayName": "statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "ouvert",
+              "displayName": "ouvert",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "boolean",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "decide_le",
+              "displayName": "decide_le",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "traite_le",
+              "displayName": "traite_le",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "delai_total_s",
+              "displayName": "delai_total_s",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "00000000-0000-4000-8000-000000000016",
+      "name": "Clore : sans blocage",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        2420,
+        140
+      ]
+    }
+  ],
+  "connections": {
+    "Alerte Wazuh": {
+      "main": [
+        [
+          {
+            "node": "Trier et enrichir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trier et enrichir": {
+      "main": [
+        [
+          {
+            "node": "Préparer la table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Préparer la table": {
+      "main": [
+        [
+          {
+            "node": "Chercher un ticket ouvert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chercher un ticket ouvert": {
+      "main": [
+        [
+          {
+            "node": "Doublon ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Doublon ?": {
+      "main": [
+        [
+          {
+            "node": "Répondre : doublon",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Créer le ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Créer le ticket": {
+      "main": [
+        [
+          {
+            "node": "Répondre : ticket créé",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Répondre : ticket créé": {
+      "main": [
+        [
+          {
+            "node": "Blocage permis ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Blocage permis ?": {
+      "main": [
+        [
+          {
+            "node": "Attendre la décision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attendre la décision": {
+      "main": [
+        [
+          {
+            "node": "Lire la décision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire la décision": {
+      "main": [
+        [
+          {
+            "node": "Approuvé ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approuvé ?": {
+      "main": [
+        [
+          {
+            "node": "Bloquer dans OPNsense",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Clore : sans blocage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bloquer dans OPNsense": {
+      "main": [
+        [
+          {
+            "node": "Relire la liste",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Relire la liste": {
+      "main": [
+        [
+          {
+            "node": "Clore : blocage",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Etc/UTC"
+  },
+  "pinData": {}
+}

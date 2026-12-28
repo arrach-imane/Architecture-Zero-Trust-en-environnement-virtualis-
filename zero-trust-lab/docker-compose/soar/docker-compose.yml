@@ -1,0 +1,38 @@
+# n8n (SOAR), prévu pour Server-Monitoring (10.10.6.10), à côté de Wazuh.
+# L'interface n'écoute que sur la VM : y accéder par un tunnel SSH.
+# Voir docs/soar.md.
+services:
+  n8n:
+    image: n8nio/n8n:2.49.9@sha256:ad0b4e4601b7bdc1bcf21aa19532001536e6db37410854a5bd8558351f08eeea
+    restart: unless-stopped
+    mem_limit: 768m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?a definir dans .env}
+      WEBHOOK_URL: http://localhost:5678/  # base des liens d'approbation
+      GENERIC_TIMEZONE: Etc/UTC
+      # Segment sans accès sortant : aucune requête vers l'extérieur.
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_TEMPLATES_ENABLED: "false"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    networks: [wazuh]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5678/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+
+networks:
+  wazuh:
+    name: single-node_default  # réseau créé par la pile Wazuh
+    external: true
+
+volumes:
+  n8n_data:

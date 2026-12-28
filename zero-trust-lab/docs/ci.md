@@ -4,9 +4,10 @@ Le workflow [ci.yml](../../.github/workflows/ci.yml) s'exécute sur chaque pull 
 
 | Contrôle | Ce qu'il vérifie |
 |---|---|
-| Configuration | Syntaxe YAML (yamllint) et validité des deux fichiers Docker Compose |
+| Configuration | Syntaxe YAML (yamllint) et validité des trois fichiers Docker Compose |
 | Recherche de secrets | Tout l'historique git, avec Gitleaks |
 | Script de segmentation | Lint Python (Ruff) et tests unitaires |
+| SOAR | Lint, tests de l'intégration Wazuh et du workflow, sans démarrer n8n |
 
 ## Ce que la CI ne prouve pas
 

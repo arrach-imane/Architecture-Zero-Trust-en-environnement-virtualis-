@@ -1,0 +1,9 @@
+<!-- À placer dans <ossec_config>, fichier config/wazuh_cluster/wazuh_manager.conf.
+     Remplacer CHANGE_ME par le jeton (openssl rand -hex 32), sans le publier. -->
+<integration>
+  <name>custom-n8n</name>
+  <hook_url>http://n8n:5678/webhook/wazuh-alert</hook_url>
+  <api_key>CHANGE_ME</api_key>
+  <rule_id>30305</rule_id>
+  <alert_format>json</alert_format>
+</integration>
